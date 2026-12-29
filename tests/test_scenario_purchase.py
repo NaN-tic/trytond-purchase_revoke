@@ -25,7 +25,8 @@ class Test(unittest.TestCase):
     def test(self):
 
         # Activate modules
-        activate_modules('purchase_revoke')
+        activate_modules([
+                'purchase_revoke', 'purchase_invoice_line_standalone'])
 
         # Create company
         _ = create_company()
@@ -270,3 +271,20 @@ class Test(unittest.TestCase):
         self.assertEqual(len(purchase.invoices), 1)
         invoice, = purchase.invoices
         self.assertEqual(invoice.state, 'cancelled')
+
+        # Manual invoicing can produce standalone lines instead of an invoice.
+        supplier.purchase_invoice_line_standalone = True
+        supplier.save()
+        standalone, = purchase.duplicate()
+        standalone.click('quote')
+        standalone.click('confirm')
+        standalone.click('revoke')
+        standalone.click('process')
+        standalone.reload()
+        self.assertEqual(standalone.state, 'done')
+        self.assertEqual(standalone.invoice_state, 'none')
+        self.assertFalse(standalone.invoices)
+        line, = standalone.invoice_lines
+        self.assertIsNone(line.invoice)
+        self.assertEqual(list(standalone.invoice_lines_ignored), [line])
+        self.assertEqual(standalone.lines[0].invoice_progress, 1)

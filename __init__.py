@@ -9,5 +9,10 @@ def register():
         purchase.Purchase,
         module='purchase_revoke', type_='model')
     Pool.register(
+        purchase.PurchaseStandalone,
+        purchase.LineStandalone,
+        module='purchase_revoke', type_='model',
+        depends=['purchase_invoice_line_standalone'])
+    Pool.register(
         purchase.PurchaseCreatePendingMoves,
         module='purchase_revoke', type_='wizard')

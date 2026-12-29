@@ -149,6 +149,39 @@ class Purchase(metaclass=PoolMeta):
         pass
 
 
+class PurchaseStandalone(metaclass=PoolMeta):
+    __name__ = 'purchase.purchase'
+
+    @classmethod
+    def handle_invoices(cls, purchases):
+        super().handle_invoices(purchases)
+        for purchase in purchases:
+            ignored = set(purchase.invoice_lines_ignored)
+            pending = [line.id for line in purchase.invoice_lines
+                if not line.invoice and line not in ignored]
+            if pending:
+                cls.write([purchase], {
+                        'invoice_lines_ignored': [('add', pending)],
+                        })
+
+
+class LineStandalone(metaclass=PoolMeta):
+    __name__ = 'purchase.line'
+
+    @property
+    def _invoice_remaining_quantity(self):
+        quantity = super()._invoice_remaining_quantity
+        if quantity is None:
+            return
+        Uom = Pool().get('product.uom')
+        ignored = set(self.purchase.invoice_lines_ignored)
+        for line in self.invoice_lines:
+            if not line.invoice and line in ignored and line.type == 'line':
+                quantity -= Uom.compute_qty(
+                    line.unit or self.unit, line.quantity, self.unit)
+        return quantity
+
+
 class PurchaseCreatePendingMoves(Wizard):
     "Purchase Create Pending Moves"
     __name__ = 'purchase.purchase.create_pending_moves'
